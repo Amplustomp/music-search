@@ -1,0 +1,33 @@
+# Database
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Downloads
+downloads
+/downloads
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+uv.lock
+
+# IDE
+.vscode/
+.idea/
+
+# Test cache
+.pytest_cache/
+
+# Jarvis / Sisyphus
+.jarvis/
+.sisyphus/
+
+# Normalization markers (runtime artifacts)
+.normalized
+
+# OS
+.DS_Store
+Thumbs.db

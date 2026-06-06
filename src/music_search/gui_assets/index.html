@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>music-search</title>
+    <link rel="stylesheet" href="/app.css?v=3">
+  </head>
+  <body>
+    <div class="shell">
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">music-search</p>
+          <h1>Local search and manifest browser</h1>
+          <p class="lede">Search the SQLite index, inspect album details, and preview the exact FLAC manifest before you run the download workflow.</p>
+        </div>
+      </header>
+
+      <section class="summary-section" aria-label="Database summary">
+        <div class="summary-grid" id="summary-cards"></div>
+      </section>
+
+      <section class="bootstrap-section" id="bootstrap-panel" hidden>
+        <div class="panel">
+          <h3>Database is empty</h3>
+          <p>No albums or items have been indexed yet. Build the local database from configured Archive.org sources to start searching.</p>
+          <div class="bootstrap-actions">
+            <button type="button" id="build-db-btn" class="search-submit">Build database</button>
+            <button type="button" id="copy-sync-cmd-btn" class="secondary">Copy command</button>
+          </div>
+          <pre id="sync-cmd-display"><code>music-search sync --db music-search.sqlite --sources sources.toml</code></pre>
+          <p class="field-help">Run this command in your terminal, or click Build database to start the sync process.</p>
+        </div>
+      </section>
+
+      <main class="layout">
+        <section class="panel controls-panel">
+          <div class="panel-head controls-head">
+            <div>
+              <h2>Search</h2>
+              <p>Search albums or archive items. Switch scope in the search bar, then refine with advanced filters.</p>
+            </div>
+          </div>
+          <form id="search-form" class="controls">
+            <div class="search-bar-row">
+              <div class="search-input-wrap" role="search" aria-label="Search music database">
+                <select name="scope" id="scope-select" class="scope-prefix" aria-label="Search scope">
+                  <option value="album" selected>Albums</option>
+                  <option value="item">Archives</option>
+                </select>
+                <input type="text" id="query-input" name="query" class="search-input" placeholder="Search albums or archive items..." aria-label="Search query">
+              </div>
+              <button type="submit" class="search-submit" aria-label="Run search">Search</button>
+              <button type="button" id="reset-button" class="secondary reset-btn" aria-label="Reset search">Reset</button>
+            </div>
+            <div class="search-meta-row">
+              <small id="query-help" class="field-help">Search by plain text or inline fields like <code>artist:</code> and <code>year:</code>. Submit an empty query to browse all indexed albums.</small>
+            </div>
+            <div class="example-block" aria-label="Search examples">
+              <div class="example-list">
+                <button type="button" class="example-chip secondary search-example" data-scope="album" data-example="saurom vida">
+                  <span class="example-label">Simple text</span>
+                  <code>saurom vida</code>
+                </button>
+                <button type="button" class="example-chip secondary search-example" data-scope="album" data-example="artist:saurom year:2008">
+                  <span class="example-label">Field filters</span>
+                  <code>artist:saurom year:2008</code>
+                </button>
+                <button type="button" class="example-chip secondary search-example" data-scope="item" data-example="redtopia flac 08">
+                  <span class="example-label">Archive search</span>
+                  <code>redtopia flac 08</code>
+                </button>
+                <button type="button" class="example-chip secondary search-example" data-scope="item" data-example="identifier:redtopia-flac-08">
+                  <span class="example-label">Exact identifier</span>
+                  <code>identifier:redtopia-flac-08</code>
+                </button>
+              </div>
+            </div>
+            <details id="advanced-filters" class="advanced-filters">
+              <summary class="filters-summary">
+                <span class="filters-toggle">
+                  <span class="toggle-icon" aria-hidden="true">▸</span>
+                  Advanced filters
+                </span>
+                <span class="filters-hint" id="filters-hint">Pin exact artist, year, genre, or identifier</span>
+              </summary>
+              <div class="advanced-grid">
+                <div class="filter-group filter-group--album" data-scope-group="album">
+                  <label>
+                    <span>Artist</span>
+                    <input type="text" name="artist" placeholder="Saurom">
+                  </label>
+                  <label>
+                    <span>Title</span>
+                    <input type="text" name="title" placeholder="Vida">
+                  </label>
+                  <label>
+                    <span>Year</span>
+                    <input type="text" name="year" placeholder="2008">
+                  </label>
+                  <label>
+                    <span>Genre</span>
+                    <input type="text" name="genre" placeholder="metal">
+                  </label>
+                </div>
+                <div class="filter-group filter-group--item" data-scope-group="item">
+                  <label>
+                    <span>Identifier</span>
+                    <input type="text" name="identifier" placeholder="redtopia-flac-08">
+                  </label>
+                  <label>
+                    <span>Title</span>
+                    <input type="text" name="title" placeholder="Item title">
+                  </label>
+                </div>
+                <div class="filter-group filter-group--common">
+                  <label>
+                    <span>Match</span>
+                    <select name="match">
+                      <option value="all" selected>All terms</option>
+                      <option value="any">Any term</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Limit</span>
+                    <input type="number" name="limit" min="1" max="200" value="10">
+                  </label>
+                </div>
+              </div>
+            </details>
+          </form>
+        </section>
+
+        <section class="panel settings-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Download Settings</h2>
+              <p>Configure where downloaded albums will be saved.</p>
+            </div>
+          </div>
+          <div class="settings-controls">
+            <div class="setting-row">
+              <label class="setting-label">
+                <span>Download folder</span>
+                <input type="text" id="download-path-input" class="setting-input" readonly placeholder="./downloads">
+              </label>
+              <button type="button" id="select-folder-btn" class="secondary">Choose folder...</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel results-panel" tabindex="-1">
+          <div class="panel-head">
+            <div>
+              <h2>Results</h2>
+              <p id="results-meta">Ready to search. Enter a query above or click an example to begin.</p>
+            </div>
+          </div>
+          <div id="search-status" class="search-status" hidden>
+            <span class="status-spinner" aria-hidden="true"></span>
+            <span class="status-text">Searching local SQLite database...</span>
+          </div>
+          <div id="results-list" class="results-list"></div>
+        </section>
+
+        <section class="panel detail-panel" tabindex="-1">
+          <div class="panel-head">
+            <div>
+              <h2>Detail</h2>
+              <p id="detail-meta">Select a result to inspect metadata, files, and manifest entries.</p>
+            </div>
+          </div>
+          <div id="detail-body" class="detail-body empty-state">
+            No result selected yet.
+          </div>
+          <div id="download-progress" class="download-progress" hidden>
+            <div class="progress-header">
+              <span id="progress-status">Downloading...</span>
+              <button type="button" id="cancel-download-btn" class="secondary">Cancel</button>
+            </div>
+            <div class="progress-bar-container">
+              <div id="progress-bar" class="progress-bar" style="width: 0%"></div>
+            </div>
+            <div class="progress-details">
+              <span id="progress-file"></span>
+              <span id="progress-stats"></span>
+            </div>
+          </div>
+          <div class="detail-actions">
+            <button type="button" id="download-btn" class="search-submit" hidden>Download Album</button>
+            <button type="button" id="back-to-top-btn" class="secondary" hidden>Back to search</button>
+          </div>
+        </section>
+
+        <section class="panel review-panel" id="review-section" hidden>
+          <div class="panel-head">
+            <div>
+              <h2>Review Matches</h2>
+              <p id="review-meta">Possible matches that need your confirmation.</p>
+            </div>
+            <button type="button" id="refresh-reviews-btn" class="secondary">Refresh</button>
+          </div>
+          <div id="review-list" class="review-list"></div>
+        </section>
+      </main>
+    </div>
+    <script src="/app.js?v=3" defer></script>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+# Music Search Sources Configuration
+# Define Archive.org series to index for local search
+
+[[series]]
+name = "Redtopia FLAC Collection"
+prefix = "redtopia-flac"
+start = 1
+end = 11
+description = "Redtopia FLAC music archive series"
+
+# Example of adding more series:
+# [[series]]
+# name = "Another Collection"
+# prefix = "another-flac"
+# start = 1
+# end = 5

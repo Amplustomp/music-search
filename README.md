@@ -1,93 +1,250 @@
 # music-search
 
+Local FLAC search engine and download manager for Archive.org music collections. Index, search, download, and normalize — all from a web GUI or CLI.
 
+---
 
-## Getting started
+## What it does
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+| Feature | Description |
+|---|---|
+| **Index** | Fetches metadata from Archive.org and indexes FLAC collections into SQLite with FTS5 full-text search |
+| **Search** | Sub-millisecond album/item search by artist, title, year, genre — purely local, no network calls |
+| **Download** | Download full albums as FLAC with resume support and progress tracking |
+| **Normalize** | Auto-fixes FLAC tags (ALBUMARTIST, TRACKTOTAL) after download |
+| **Enrich** | Match albums against MusicBrainz for canonical metadata |
+| **Web GUI** | Browser-based interface at `http://localhost:8765` with search, detail view, download, and normalization badges |
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## Requirements
 
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.com/admethius/music-search.git
-git branch -M main
-git push -uf origin main
-```
-
-## Integrate with your tools
-
-* [Set up project integrations](https://gitlab.com/admethius/music-search/-/settings/integrations)
-
-## Collaborate with your team
-
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+| Dependency | Version | Purpose | Install |
+|---|---|---|---|
+| Python | 3.11+ | Runtime | System package |
+| [uv](https://docs.astral.sh/uv/) | latest | Package manager | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| metaflac | any | FLAC tag normalization | `pacman -S flac` / `apt install flac` |
+| ffmpeg | any | Format detection (optional) | `pacman -S ffmpeg` / `apt install ffmpeg` |
 
 ## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+
+### 1. Clone
+
+```bash
+git clone https://gitlab.com/admethius/music-search.git
+cd music-search
+```
+
+### 2. Set up environment
+
+```bash
+uv venv
+uv pip install -e .
+```
+
+### 3. Configure storage
+
+The database and downloads can grow to multi-GB. If your home partition is limited, store them on a larger disk:
+
+```bash
+# Create directories on your large disk
+mkdir -p /mnt/ssd-data/music-search/downloads
+
+# Symlink from the project directory
+ln -s /mnt/ssd-data/music-search/downloads ./downloads
+ln -s /mnt/ssd-data/music-search/music-search.sqlite ./music-search.sqlite
+```
+
+### 4. Configure download path
+
+```bash
+mkdir -p ~/.config/music-search
+cat > ~/.config/music-search/config.json << 'EOF'
+{
+  "download_path": "/mnt/ssd-data/music-search/downloads"
+}
+EOF
+```
+
+If you're using the default `./downloads` inside the project, skip this step.
+
+### 5. Ingest data
+
+```bash
+# Index the Redtopia FLAC series (11 items, ~770k files)
+music-search ingest-series \
+  --db music-search.sqlite \
+  --prefix redtopia-flac \
+  --start 1 --end 11
+```
+
+This fetches metadata from Archive.org and stores it locally. Takes a few minutes depending on network speed.
+
+### 6. Build search indexes
+
+```bash
+music-search rebuild-search --db music-search.sqlite
+```
+
+This is **required** after ingestion. It builds the FTS5 full-text indexes and normalizes search data. Without it, searches will be extremely slow.
+
+### 7. Launch the GUI
+
+```bash
+python run_gui.py
+```
+
+Open **http://localhost:8765** in your browser.
+
+---
+
+## Quick verification
+
+After setup, confirm everything works:
+
+```bash
+# CLI search — should return results in <5ms
+music-search search --db music-search.sqlite --scope album "metallica"
+
+# GUI — open in browser
+python run_gui.py
+# → http://localhost:8765
+```
+
+---
 
 ## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+### Web GUI
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+1. **Search** — Type an artist, album, or year in the search bar
+2. **Inspect** — Click a result to see files, manifest, and metadata
+3. **Download** — Click "Download album" to fetch FLAC files
+4. **Normalize** — Tags are auto-fixed after download
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+Downloaded albums show a **Descargado** badge. Normalized albums show a **Normalizado** badge. The download button is disabled for albums you already have.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+### CLI
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+```bash
+# Search
+music-search search --db music-search.sqlite "pink floyd"
+music-search search --db music-search.sqlite --scope album --artist Saurom --title Vida
+music-search search --db music-search.sqlite --scope album "artist:radiohead year:1997"
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+# Ingest
+music-search ingest --db music-search.sqlite redtopia-flac-01
+music-search ingest-series --db music-search.sqlite --prefix redtopia-flac --start 1 --end 11
+
+# Rebuild indexes (run after ingestion or if search is slow)
+music-search rebuild-search --db music-search.sqlite
+
+# MusicBrainz enrichment
+music-search enrich-musicbrainz --db music-search.sqlite --limit 25
+
+# Generate download manifest
+music-search manifest --db music-search.sqlite --scope album "redtopia-flac-06:Metallica - St. Anger (2003) CD FLAC"
+```
+
+---
+
+## How search works
+
+```
+Archive.org ──ingest──► SQLite tables (items, albums, files)
+                                │
+                          rebuild-search
+                                │
+                         FTS5 indexes (albums_fts, items_fts)
+                                │
+                    ┌───────────┴───────────┐
+                    │                       │
+                 CLI search            Web GUI (:8765)
+```
+
+- **FTS5 with Porter tokenizer** — full-text search with English stemming
+- **Content-less FTS** — indexes are rebuilt via `rebuild-search`, not auto-synced
+- **Scoring** — results ranked by match quality: exact title > title prefix > artist > year > general text
+- **No network calls during search** — everything is local after ingestion
+
+---
+
+## Project structure
+
+```
+music-search/
+├── run_gui.py                  # GUI launcher
+├── sources.toml                # Archive.org series definitions
+├── pyproject.toml              # Python package config
+├── src/music_search/
+│   ├── index.py                # SQLite schema, FTS5, search logic
+│   ├── archive_client.py       # Archive.org API client
+│   ├── cli.py                  # CLI commands
+│   ├── gui.py                  # HTTP server
+│   ├── gui_service.py          # Business logic for the GUI
+│   ├── gui_assets/             # Embedded HTML/CSS/JS
+│   ├── downloader.py           # Album download with resume
+│   ├── flac_normalization.py   # FLAC tag fixing
+│   ├── post_download.py        # Post-download processing
+│   ├── enrichment.py           # MusicBrainz matching
+│   ├── manifest.py             # Download manifest generation
+│   ├── filters.py              # File filtering (original FLAC only)
+│   ├── config.py               # User preferences persistence
+│   ├── backoff.py              # HTTP retry with backoff
+│   └── models.py               # Data models
+└── tests/                      # Test suite
+```
+
+---
+
+## Configuration
+
+### `sources.toml` — Archive.org series
+
+```toml
+[[series]]
+name = "Redtopia FLAC Collection"
+prefix = "redtopia-flac"
+start = 1
+end = 11
+description = "Redtopia FLAC music archive series"
+```
+
+### `~/.config/music-search/config.json` — User preferences
+
+```json
+{
+  "download_path": "/mnt/ssd-data/music-search/downloads",
+  "max_concurrent_downloads": "2"
+}
+```
+
+---
+
+## Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| Search is slow (>1s) | Run `music-search rebuild-search --db music-search.sqlite` |
+| GUI not detecting downloads | Restart the GUI — download path is cached on startup. Verify `download_path` in config |
+| `database disk image is malformed` | Delete DB and re-ingest from Archive.org (see below) |
+| Port 8765 in use | `fuser -k 8765/tcp` |
+| `metaflac` not found | Install FLAC tools: `pacman -S flac` or `apt install flac` |
+
+### Database recovery
+
+If the database gets corrupted (e.g. interrupted during write):
+
+```bash
+rm music-search.sqlite
+music-search ingest-series --db music-search.sqlite --prefix redtopia-flac --start 1 --end 11
+music-search rebuild-search --db music-search.sqlite
+```
+
+### Storage note
+
+The database grows with ingestion (~1 GB for 8k albums). The downloads directory grows with usage. Keep both on a partition with ample space. The `music-search.sqlite` and `downloads/` paths can be symlinked to a larger disk.
+
+---
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Private project. All rights reserved.

@@ -129,13 +129,13 @@ class AlbumDownloader:
             filepath = album_dir / filename
             self._current_file = filename
 
-            bytes_downloaded = self._download_file(url, filepath, entry.get("size", 0))
+            bytes_downloaded = self._download_file(url, filepath, entry.get("size"))
             self._bytes_done += bytes_downloaded
             self._files_done = i + 1
             downloaded_files.append(str(filepath))
 
             if self.on_progress:
-                self.on_progress(filename, bytes_downloaded, entry.get("size", 0))
+                self.on_progress(filename, bytes_downloaded, entry.get("size") or 0)
 
         return {
             "status": "ok",
@@ -146,7 +146,8 @@ class AlbumDownloader:
             "bytes_total": self._bytes_total,
         }
 
-    def _download_file(self, url: str, filepath: Path, file_size: int = 0) -> int:
+    def _download_file(self, url: str, filepath: Path, file_size: int | None = 0) -> int:
+        file_size = file_size or 0
         temp_path = filepath.with_suffix(filepath.suffix + ".part")
         headers = {}
         resume_pos = 0

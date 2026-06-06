@@ -14,6 +14,7 @@ from .archive_client import ArchiveClient, expand_series
 from .backoff import RetryPolicy
 from .config import Config
 from .downloader import AlbumDownloader
+from .filters import is_original_flac
 from .index import ArchiveIndex
 from .manifest import create_manifest
 from .post_download import process_download, format_normalization_summary
@@ -62,7 +63,7 @@ class MusicSearchService:
                     "total": data["total"],
                     "total_exact": data["total_exact"],
                     "has_more": data["has_more"],
-                    "results": [self._serialize_album_row(row) for row in data["results"]],
+                    "results": [self._serialize_album_row(row, index) for row in data["results"]],
                 }
 
             data = index.search_with_total(query, limit=limit, filters=filters, match=match)
@@ -116,7 +117,7 @@ class MusicSearchService:
             enrichment = index.get_album_enrichment(identifier, album_path)
             return {
                 "scope": "album",
-                "album": self._serialize_album_row(row),
+                "album": self._serialize_album_row(row, index),
                 "enrichment": dict(enrichment) if enrichment is not None else None,
                 "files": [self._serialize_file(file_record) for file_record in files],
                 "manifest": manifest,
@@ -262,7 +263,7 @@ class MusicSearchService:
             self._download_path_cache = Path(cfg.get("download_path", "./downloads"))
         return self._download_path_cache
 
-    def _serialize_album_row(self, row: Any) -> dict[str, Any]:
+    def _serialize_album_row(self, row: Any, index: ArchiveIndex | None = None) -> dict[str, Any]:
         album = dict(row)
         display_title = album.get("album_title") or album.get("album_path")
         if album.get("album_artist") and album.get("album_name"):
@@ -271,7 +272,27 @@ class MusicSearchService:
         download_path = self._get_download_path()
         safe_name = AlbumDownloader._safe_filename(album.get("album_path", ""))
         album_dir = download_path / safe_name
-        album["downloaded"] = album_dir.is_dir()
+
+        if index is not None and album_dir.is_dir():
+            expected_files = index.get_album_files(album["identifier"], album["album_path"])
+            expected_flacs = [Path(f.name).name for f in expected_files if is_original_flac(f)]
+            if expected_flacs:
+                existing_flacs = sum(1 for name in expected_flacs if (album_dir / name).is_file())
+                has_part_files = any(p.suffix == ".part" for p in album_dir.iterdir())
+                album["downloaded"] = existing_flacs == len(expected_flacs) and not has_part_files
+                album["download_partial"] = (existing_flacs > 0 and existing_flacs < len(expected_flacs)) or has_part_files
+            else:
+                album["downloaded"] = False
+                album["download_partial"] = False
+        elif album_dir.is_dir():
+            has_flacs = any(p.suffix == ".flac" for p in album_dir.iterdir())
+            has_part = any(p.suffix == ".part" for p in album_dir.iterdir())
+            album["downloaded"] = has_flacs and not has_part
+            album["download_partial"] = has_part
+        else:
+            album["downloaded"] = False
+            album["download_partial"] = False
+
         album["normalized"] = album["downloaded"] and (album_dir / ".normalized").is_file()
         return album
 
@@ -370,7 +391,7 @@ class MusicSearchService:
             with self._sync_lock:
                 self._sync_status = {"status": "running", "total": total, "synced": 0}
 
-            client = ArchiveClient(policy=RetryPolicy(min_interval=0.5, max_retries=4))
+            client = ArchiveClient(policy=RetryPolicy(min_interval=1.5, max_retries=4))
             synced = 0
             for identifier in all_identifiers:
                 try:

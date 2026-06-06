@@ -7,7 +7,7 @@ import time
 
 @dataclass(slots=True)
 class RetryPolicy:
-    min_interval: float = 0.5
+    min_interval: float = 1.5
     max_retries: int = 4
     initial_backoff: float = 0.5
     max_backoff: float = 8.0

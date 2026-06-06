@@ -41,11 +41,7 @@ class ArchiveClient:
     def fetch_item(self, identifier: str) -> ArchiveItem:
         metadata = self.get_json(f"/metadata/{identifier}")
         files = self._files_from_metadata(identifier, metadata)
-        manifest_names = self.get_manifest_names(identifier)
-        if manifest_names:
-            names = set(manifest_names)
-            files = [record for record in files if record.name in names]
-        return ArchiveItem(item=self._item_record(identifier, metadata), files=files, manifest_names=manifest_names)
+        return ArchiveItem(item=self._item_record(identifier, metadata), files=files, manifest_names=[])
 
     def get_manifest_names(self, identifier: str) -> list[str]:
         xml = self.get_text(f"/download/{identifier}/{identifier}_files.xml")
@@ -76,7 +72,7 @@ class ArchiveClient:
             try:
                 self._limiter.wait()
                 request = Request(url, headers={"User-Agent": self.user_agent})
-                with urlopen(request, timeout=30) as response:
+                with urlopen(request, timeout=60) as response:
                     return response.read()
             except HTTPError as exc:
                 last_error = exc

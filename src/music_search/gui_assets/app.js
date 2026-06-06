@@ -3,6 +3,7 @@ const state = {
   selectedKey: null,
   hasInteracted: false,
   downloadPath: "./downloads",
+  lastDownloadedAlbum: null,
 };
 
 const summaryCards = document.getElementById("summary-cards");
@@ -274,6 +275,9 @@ function renderResults(payload, scope, searchContext) {
     if (scope === "album" && result.downloaded) {
       button.classList.add("result-card--downloaded");
     }
+    if (scope === "album" && result.download_partial) {
+      button.classList.add("result-card--partial");
+    }
     button.type = "button";
     button.innerHTML = renderResultCard(result, scope);
     button.addEventListener("click", async () => {
@@ -376,6 +380,7 @@ function updateFilterGroups() {
 function renderResultCard(result, scope) {
   const badges = [];
   if (scope === "album" && result.downloaded) badges.push(`<span class="downloaded-badge">Descargado</span>`);
+  if (scope === "album" && result.download_partial) badges.push(`<span class="downloaded-badge badge--partial">Parcial</span>`);
   if (scope === "album" && result.normalized) badges.push(`<span class="downloaded-badge badge--normalized">Normalizado</span>`);
   const badgeHtml = badges.length ? `<div class="result-card-badges">${badges.join("")}</div>` : "";
 
@@ -424,10 +429,14 @@ function renderDetail(payload) {
     downloadBtn.hidden = payload.scope !== "album";
     downloadBtn.disabled = false;
     downloadBtn.onclick = null;
+    downloadBtn.textContent = "Download album";
     if (payload.scope === "album") {
       if (payload.album && payload.album.downloaded) {
         downloadBtn.disabled = true;
         downloadBtn.textContent = "Ya descargado";
+      } else if (payload.album && payload.album.download_partial) {
+        downloadBtn.textContent = "Reanudar descarga";
+        downloadBtn.onclick = () => startDownload(payload.album);
       } else {
         downloadBtn.onclick = () => startDownload(payload.album);
       }
@@ -452,7 +461,7 @@ function renderAlbumDetail(payload) {
     ["Files", String(album.file_count)],
     ["Total size", formatBytes(album.total_size)],
     ["Fetched", album.fetched_at || ""],
-    ["Downloaded", album.downloaded ? "Yes" : "No"],
+    ["Downloaded", album.downloaded ? "Yes" : (album.download_partial ? "Partial" : "No")],
     ["Normalized", album.normalized ? "Yes" : (album.downloaded ? "Pending" : "N/A")],
   ]));
 
@@ -823,6 +832,11 @@ async function pollDownloadStatus(downloadId) {
     if (status.status === "ok" || status.status === "cancelled" || status.status === "error") {
       currentDownloadId = null;
       hideDownloadProgress();
+      const album = state.lastDownloadedAlbum;
+      if (album && (status.status === "ok" || (status.status === "error" && status.result && status.result.files > 0))) {
+        refreshAlbumState(album.identifier, album.album_path);
+      }
+      state.lastDownloadedAlbum = null;
       if (status.status === "ok" && status.result) {
         let message = `Download complete!\nFiles: ${status.result.files}\nBytes: ${formatBytes(status.result.bytes)}\nLocation: ${status.result.album_dir}`;
         if (status.normalization && status.normalization.summary) {
@@ -840,6 +854,28 @@ async function pollDownloadStatus(downloadId) {
   } catch (error) {
     console.error("Failed to poll status:", error);
     return true;
+  }
+}
+
+async function refreshAlbumState(identifier, albumPath) {
+  try {
+    const params = new URLSearchParams({ identifier });
+    const endpoint = `/api/album?${params.toString()}&album_path=${encodeURIComponent(albumPath)}`;
+    const payload = await fetchJson(endpoint);
+    const key = `${identifier}:${albumPath}`;
+
+    const card = resultsList.querySelector(`[data-result-key="${CSS.escape(key)}"]`);
+    if (card && payload.album) {
+      card.innerHTML = renderResultCard(payload.album, "album");
+      card.classList.toggle("result-card--downloaded", !!payload.album.downloaded);
+      card.classList.toggle("result-card--partial", !!payload.album.download_partial);
+    }
+
+    if (state.selectedKey === key && payload.album) {
+      await loadDetail(payload.album, "album");
+    }
+  } catch (error) {
+    console.error("Failed to refresh album state:", error);
   }
 }
 
@@ -865,6 +901,7 @@ async function cancelDownload() {
 }
 
 async function startDownload(album) {
+  state.lastDownloadedAlbum = album;
   const downloadBtn = document.getElementById("download-btn");
   if (!downloadBtn) return;
 

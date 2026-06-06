@@ -81,7 +81,7 @@ class MusicBrainzClient:
         self.index = index
         self.base_url = base_url.rstrip("/")
         self.user_agent = user_agent
-        self.policy = policy or RetryPolicy(min_interval=1.1, max_retries=4)
+        self.policy = policy or RetryPolicy(min_interval=1.5, max_retries=4)
         self._limiter = RateLimiter(self.policy.min_interval, sleeper=sleeper)
         self._sleep = sleeper
         self.cache_hits = 0

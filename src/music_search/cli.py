@@ -22,7 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="music-search")
     parser.add_argument("--db", default="music-search.sqlite", help="SQLite database path")
     parser.add_argument("--log-level", default="WARNING", help="Logging level")
-    parser.add_argument("--min-interval", type=float, default=0.5, help="Minimum seconds between requests")
+    parser.add_argument("--min-interval", type=float, default=1.5, help="Minimum seconds between requests")
     parser.add_argument("--max-retries", type=int, default=4, help="Retry count for transient HTTP errors")
 
     local_common = argparse.ArgumentParser(add_help=False)

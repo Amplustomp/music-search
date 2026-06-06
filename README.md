@@ -247,4 +247,4 @@ The database grows with ingestion (~1 GB for 8k albums). The downloads directory
 
 ## License
 
-Private project. All rights reserved.
+[MIT](LICENSE) — Free to use, modify, and distribute. Credit the original source: [gitlab.com/admethius/music-search](https://gitlab.com/admethius/music-search)

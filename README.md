@@ -29,7 +29,7 @@ Local FLAC search engine and download manager for Archive.org music collections.
 ### 1. Clone
 
 ```bash
-git clone https://gitlab.com/admethius/music-search.git
+git clone https://github.com/Amplustomp/music-search.git
 cd music-search
 ```
 
@@ -247,4 +247,4 @@ The database grows with ingestion (~1 GB for 8k albums). The downloads directory
 
 ## License
 
-[MIT](LICENSE) — Free to use, modify, and distribute. Credit the original source: [gitlab.com/admethius/music-search](https://gitlab.com/admethius/music-search)
+[MIT](LICENSE) — Free to use, modify, and distribute. Credit the original source: [github.com/Amplustomp/music-search](https://github.com/Amplustomp/music-search)
